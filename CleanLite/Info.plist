@@ -23,11 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>用于扫描相册中的重复照片、截图和大文件，仅在本机处理，不上传任何数据。</string>
+	<string>用于浏览、整理和删除相册中的照片与视频，并可按内容在本机搜索。所有数据仅在本机处理，不会上传。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>用于把需要保留的照片存回相册。</string>
-	<key>NSContactsUsageDescription</key>
-	<string>用于查找并合并重复的联系人，数据仅在本机处理。</string>
+	<string>用于把整理出来的照片加入相册。</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

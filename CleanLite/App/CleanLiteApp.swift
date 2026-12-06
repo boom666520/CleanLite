@@ -5,21 +5,26 @@ struct CleanLiteApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environmentObject(DeletionBasket.shared)
         }
     }
 }
 
 struct RootView: View {
+    @EnvironmentObject private var basket: DeletionBasket
+
     var body: some View {
         TabView {
             HomeView()
-                .tabItem { Label("首页", systemImage: "house.fill") }
-            PhotoCleanView()
-                .tabItem { Label("照片", systemImage: "photo.on.rectangle.angled") }
-            ContactCleanView()
-                .tabItem { Label("通讯录", systemImage: "person.2.fill") }
-            AboutView()
-                .tabItem { Label("关于", systemImage: "info.circle") }
+                .tabItem { Label("整理", systemImage: "rectangle.stack.fill") }
+
+            BasketView()
+                .tabItem { Label("待删", systemImage: "trash.fill") }
+                .badge(basket.count)
+
+            SearchView()
+                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
         }
+        .tint(Color.accentColor)
     }
 }

@@ -1,89 +1,174 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
-    @State private var storage = StorageProbe.current()
-    @State private var toast: String?
+    @EnvironmentObject private var basket: DeletionBasket
+
+    @State private var deckItems: [MediaItem] = []
+    @State private var deckTitle = ""
+    @State private var showDeck = false
+    @State private var isLoading = false
+    @State private var message: String?
 
     var body: some View {
-        NavigationView {
-            List {
-                Section {
-                    storageCard
-                }
-
-                Section("清理") {
-                    NavigationLink {
-                        PhotoCleanView()
-                    } label: {
-                        Label("照片与视频", systemImage: "photo.on.rectangle.angled")
-                    }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    header
 
                     NavigationLink {
-                        ContactCleanView()
+                        MonthListView()
                     } label: {
-                        Label("通讯录去重", systemImage: "person.2")
+                        EntryCard(
+                            title: "按月整理",
+                            subtitle: "从某个月开始，一张张划过去",
+                            symbol: "calendar",
+                            tint: .blue
+                        )
                     }
 
                     Button {
-                        clearCache()
+                        startRandom()
                     } label: {
-                        Label("清理本应用缓存", systemImage: "trash")
+                        EntryCard(
+                            title: "随机 50 张",
+                            subtitle: "从全库随机抽，适合日常清理",
+                            symbol: "shuffle",
+                            tint: .orange
+                        )
                     }
-                }
+                    .buttonStyle(.plain)
 
-                Section("说明") {
-                    Text("iOS 的沙盒机制决定了第三方 App 无法读取其他 App 的缓存和系统垃圾。这里做的是系统允许的三件事：相册去重、通讯录合并、清理自己的缓存。")
+                    NavigationLink {
+                        BasketView()
+                    } label: {
+                        EntryCard(
+                            title: "待删篮",
+                            subtitle: basket.count == 0 ? "还没有标记要删的" : "\(basket.count) 项等你确认",
+                            symbol: "trash",
+                            tint: .red
+                        )
+                    }
+
+                    NavigationLink {
+                        AboutView()
+                    } label: {
+                        EntryCard(
+                            title: "说明",
+                            subtitle: "能做什么、数据去哪了",
+                            symbol: "info.circle",
+                            tint: .gray
+                        )
+                    }
+
+                    Text("上滑标记待删 · 右滑保留 · 下滑收藏\n标记只是记账，真正删除要去待删篮统一确认")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 6)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+            }
+            .background(Color(UIColor.systemGroupedBackground))
+            .navigationTitle("净空间")
+            .navigationBarTitleDisplayMode(.large)
+            .overlay {
+                if isLoading {
+                    ZStack {
+                        Color.black.opacity(0.15).ignoresSafeArea()
+                        ProgressView("正在读取相册…")
+                            .padding(20)
+                            .background(.regularMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
                 }
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle("净空间")
-            .onAppear { storage = StorageProbe.current() }
-            .alert("完成", isPresented: Binding(
-                get: { toast != nil },
-                set: { if !$0 { toast = nil } }
+            .navigationDestination(isPresented: $showDeck) {
+                SwipeDeckView(title: deckTitle, items: deckItems)
+            }
+            .alert("提示", isPresented: Binding(
+                get: { message != nil },
+                set: { if !$0 { message = nil } }
             )) {
-                Button("好") { toast = nil }
+                Button("好") { message = nil }
             } message: {
-                Text(toast ?? "")
+                Text(message ?? "")
             }
         }
     }
 
-    private var storageCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("可用空间")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(Format.bytes(storage.free))
-                    .font(.title2.weight(.semibold))
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("照片太多，一张张删太费劲")
+                .font(.title3.weight(.semibold))
+            Text("像刷卡片一样，三秒处理一张。所有处理都在本机完成，不上传任何照片。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+    }
+
+    private func startRandom() {
+        guard !isLoading else { return }
+        isLoading = true
+
+        Task {
+            let granted = await PhotoLibrary.ensureAuthorized()
+            guard granted else {
+                isLoading = false
+                message = "没有相册权限，请到 设置 → 隐私与安全性 → 照片 里开启"
+                return
             }
 
-            if storage.total > 0 {
-                ProgressView(value: Double(storage.used), total: Double(storage.total))
-                    .tint(Color.accentColor)
-                HStack {
-                    Text("已用 \(Format.bytes(storage.used))")
-                    Spacer()
-                    Text("总共 \(Format.bytes(storage.total))")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            } else {
-                Text("已用 \(Format.bytes(storage.used))")
+            let assets = await PhotoLibrary.randomAssets(limit: 50)
+            isLoading = false
+
+            guard !assets.isEmpty else {
+                message = "相册里没有可处理的照片"
+                return
+            }
+
+            deckItems = PhotoLibrary.items(from: assets)
+            deckTitle = "随机整理"
+            showDeck = true
+        }
+    }
+}
+
+struct EntryCard: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(tint.gradient)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        }
-        .padding(.vertical, 6)
-    }
 
-    private func clearCache() {
-        let freed = AppCache.clear()
-        storage = StorageProbe.current()
-        toast = freed > 0 ? "已释放 \(Format.bytes(freed))" : "缓存已经很干净了"
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
