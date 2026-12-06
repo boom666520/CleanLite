@@ -3,6 +3,10 @@ name: Build unsigned IPA
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'CleanLite/**'
+      - 'project.yml'
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
 jobs:

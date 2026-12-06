@@ -1,0 +1,19 @@
+name: cleanlite
+description: 净空间 - 滑卡式本地相册整理工具
+publish_to: "none"
+version: 2.1.0+3
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  photo_manager: ^3.6.0
+  shared_preferences: ^2.2.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

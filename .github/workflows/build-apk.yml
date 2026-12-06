@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'flutter/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Scaffold Android host
+        run: |
+          set -e
+          cd flutter
+          flutter --version
+          flutter create --platforms=android --org com.cleanlite --project-name cleanlite /tmp/scaffold
+          cp -R /tmp/scaffold/android ./android
+          cp android_overlay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "com.cleanlite.cleanlite"/applicationId = "com.cleanlite.app"/' android/app/build.gradle.kts || true
+          sed -i 's/applicationId "com.cleanlite.cleanlite"/applicationId "com.cleanlite.app"/' android/app/build.gradle || true
+
+      - name: Resolve packages
+        run: |
+          cd flutter
+          flutter pub get
+
+      - name: Build release APK
+        run: |
+          cd flutter
+          flutter build apk --release
+
+      - name: Collect APK
+        run: |
+          cd flutter
+          ls -lh build/app/outputs/flutter-apk/
+          cp build/app/outputs/flutter-apk/app-release.apk ../CleanLite-android.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CleanLite-android-apk
+          path: CleanLite-android.apk
+          retention-days: 30
