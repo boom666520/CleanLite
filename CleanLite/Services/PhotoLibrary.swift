@@ -190,7 +190,7 @@ enum PhotoLibrary {
             return
         }
         try? await performChange {
-            PHAssetChangeRequest(for: asset)?.isFavorite = value
+            PHAssetChangeRequest(for: asset).isFavorite = value
         }
     }
 
@@ -223,7 +223,7 @@ enum PhotoLibrary {
             let fetch = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
             let list = NSMutableArray(capacity: fetch.count)
             fetch.enumerateObjects { asset, _, _ in list.add(asset) }
-            request?.addAssets(list)
+            request.addAssets(list)
         }
     }
 
