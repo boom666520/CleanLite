@@ -11,7 +11,7 @@ struct AssetInfo: Identifiable, Hashable {
     let isScreenshot: Bool
     let isVideo: Bool
     let duration: TimeInterval
-    var hash: UInt64 = 0      // 感知哈希，仅用于查重
+    var fingerprint: UInt64 = 0   // 感知哈希，仅用于查重
 }
 
 /// 一次扫描的完整结果。

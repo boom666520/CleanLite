@@ -65,7 +65,7 @@ final class PhotoScanner: ObservableObject {
         for bucket in candidateBuckets {
             var hashed: [Int] = []
             for i in bucket where budget > 0 {
-                infos[i].hash = await Self.hash(asset: assets[i]) ?? 0
+                infos[i].fingerprint = await Self.hash(asset: assets[i]) ?? 0
                 hashed.append(i)
                 budget -= 1
                 handled += 1
@@ -76,13 +76,13 @@ final class PhotoScanner: ObservableObject {
                 }
             }
 
-            let valid = hashed.filter { infos[$0].hash != 0 }
+            let valid = hashed.filter { infos[$0].fingerprint != 0 }
             var rest = valid
             while let first = rest.first {
                 var group = [first]
                 var remain: [Int] = []
                 for other in rest.dropFirst() {
-                    if Self.hamming(infos[first].hash, infos[other].hash) <= 8 {
+                    if Self.hamming(infos[first].fingerprint, infos[other].fingerprint) <= 8 {
                         group.append(other)
                     } else {
                         remain.append(other)
@@ -164,10 +164,10 @@ final class PhotoScanner: ObservableObject {
     }
 
     nonisolated static func hash(asset: PHAsset) async -> UInt64? {
-        await withCheckedContinuation { continuation in
+        await withCheckedContinuation { (continuation: CheckedContinuation<UInt64?, Never>) in
             DispatchQueue.global(qos: .utility).async {
                 let options = PHImageRequestOptions()
-                options.deliveryMode = .fast
+                options.deliveryMode = .fastFormat
                 options.resizeMode = .fast
                 options.isNetworkAccessAllowed = true
                 options.isSynchronous = true

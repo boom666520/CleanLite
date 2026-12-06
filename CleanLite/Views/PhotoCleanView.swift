@@ -1,5 +1,6 @@
 import SwiftUI
 import Photos
+import UIKit
 
 struct PhotoCleanView: View {
     @StateObject private var scanner = PhotoScanner()
@@ -32,7 +33,7 @@ struct PhotoCleanView: View {
                     .disabled(scanner.isScanning)
                 }
             }
-            .onChange(of: filter) { _, newValue in
+            .onChange(of: filter) { newValue in
                 selection = defaultSelection(for: newValue)
             }
             .alert("出错了", isPresented: Binding(
