@@ -4,7 +4,6 @@ import '../media.dart';
 import '../photo_service.dart';
 import '../store.dart';
 import '../widgets.dart';
-import 'swipe_page.dart';
 
 class BasketPage extends StatefulWidget {
   const BasketPage({super.key});

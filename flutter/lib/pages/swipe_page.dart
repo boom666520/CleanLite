@@ -3,7 +3,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../media.dart';
 import '../photo_service.dart';
@@ -287,7 +286,7 @@ class _SwipePageState extends State<SwipePage> {
             setState(() => _drag += details.delta);
           },
           onPanEnd: (_) => _settle(),
-          child: Stack(children: children),
+          child: Stack(fit: StackFit.expand, children: children),
         ),
       ),
     );
@@ -384,6 +383,7 @@ class _SwipePageState extends State<SwipePage> {
       case _Action.favorite:
         _faved++;
         _store.setFavorite(item.id, true);
+        PhotoService.setFavorite(item.id, true);
         break;
     }
 
@@ -551,7 +551,9 @@ class _SwipePageState extends State<SwipePage> {
     try {
       final added = await PhotoService.addToAlbum(ids, title);
       setState(() {
-        _albumStatus = '已把 $added 张加入相册「$title」';
+        _albumStatus = added < 0
+            ? '系统里还没有叫「$title」的相册，先在相册 App 里建一个同名的'
+            : '已把 $added 张加入相册「$title」';
       });
     } catch (e) {
       setState(() => _albumStatus = '加入失败：$e');
@@ -578,7 +580,10 @@ class _SwipeCard extends StatelessWidget {
         color: const Color(0xFF1C1C1E),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(color: Color(0x66000000), radius: 12, offset: Offset(0, 8)),
+          BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 12,
+              offset: Offset(0, 8)),
         ],
       ),
       clipBehavior: Clip.antiAlias,

@@ -105,32 +105,22 @@ class PhotoService {
     await PhotoManager.editor.deleteWithIds(ids);
   }
 
-  /// 加入相册，没有就新建。Android 上是复制进相册目录。
-  static Future<int> addToAlbum(List<String> ids, String title) async {
-    if (ids.isEmpty) return 0;
-
-    AssetPathEntity? target = await _findAlbum(title);
-    if (target == null) {
-      target = await PhotoManager.editor.createAlbum(title);
+  /// 写入系统「收藏」。Android 11+ 走 MediaStore 的 IS_FAVORITE 字段。
+  static Future<bool> setFavorite(String id, bool value) async {
+    final entity = await AssetEntity.fromId(id);
+    if (entity == null) return false;
+    try {
+      await PhotoManager.editor.android.favoriteAsset(
+        entity: entity,
+        favorite: value,
+      );
+      return true;
+    } catch (_) {
+      return false;
     }
-    if (target == null) return 0;
-
-    var added = 0;
-    for (final id in ids) {
-      final entity = await AssetEntity.fromId(id);
-      if (entity == null) continue;
-      try {
-        final ok = await PhotoManager.editor.copyAssetToPath(
-          asset: entity,
-          pathEntity: target,
-        );
-        if (ok) added++;
-      } catch (_) {}
-    }
-    return added;
   }
 
-  static Future<AssetPathEntity?> _findAlbum(String title) async {
+  static Future<AssetPathEntity?> findAlbum(String title) async {
     try {
       final list = await PhotoManager.getAssetPathList(
         type: RequestType.common,
@@ -142,5 +132,26 @@ class PhotoService {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// 复制进已有相册（Android 上会多占一份空间）。没有同名相册时返回 -1。
+  static Future<int> addToAlbum(List<String> ids, String title) async {
+    if (ids.isEmpty) return 0;
+    final target = await findAlbum(title);
+    if (target == null) return -1;
+
+    var added = 0;
+    for (final id in ids) {
+      final entity = await AssetEntity.fromId(id);
+      if (entity == null) continue;
+      try {
+        await PhotoManager.editor.copyAssetToPath(
+          asset: entity,
+          pathEntity: target,
+        );
+        added++;
+      } catch (_) {}
+    }
+    return added;
   }
 }

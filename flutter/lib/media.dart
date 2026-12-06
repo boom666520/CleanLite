@@ -29,14 +29,14 @@ class MediaItem {
   MediaKind get kind {
     if (asset.type == AssetType.video) return MediaKind.video;
     if (asset.isLivePhoto) return MediaKind.live;
-    final title = (asset.title).toLowerCase();
+    final title = (asset.title ?? '').toLowerCase();
     if (title.endsWith('.gif')) return MediaKind.gif;
     return MediaKind.photo;
   }
 
   bool get isScreenshot {
-    final path = (asset.relativePath).toLowerCase();
-    final title = (asset.title).toLowerCase();
+    final path = (asset.relativePath ?? '').toLowerCase();
+    final title = (asset.title ?? '').toLowerCase();
     return path.contains('screenshot') || title.startsWith('screenshot') || path.contains('截屏');
   }
 
