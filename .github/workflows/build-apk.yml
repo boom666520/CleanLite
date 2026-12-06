@@ -36,6 +36,12 @@ jobs:
           cp android_overlay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           sed -i 's/applicationId = "com.cleanlite.cleanlite"/applicationId = "com.cleanlite.app"/' android/app/build.gradle.kts || true
           sed -i 's/applicationId "com.cleanlite.cleanlite"/applicationId "com.cleanlite.app"/' android/app/build.gradle || true
+          # 关掉 release 的 lint 检查：AGP 的 lint 在部分 JDK 上会崩（NoSuchMethodError）
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
+          fi
 
       - name: Resolve packages
         run: |
