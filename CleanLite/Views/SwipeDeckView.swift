@@ -13,40 +13,26 @@ struct SwipeDeckView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Group {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
             if items.isEmpty {
-                VStack(spacing: 12) {
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .font(.system(size: 44))
-                        .foregroundStyle(.secondary)
-                    Text("这里没有可整理的项目")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyView
             } else if session.isFinished {
                 summaryView
             } else if session.current == nil {
                 ProgressView()
+                    .tint(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear { session.load(items) }
             } else {
                 deckView
+                chrome
             }
         }
-        .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    session.undo()
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                }
-                .disabled(!session.canUndo)
-            }
-        }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(.dark)
         .alert("加入相册", isPresented: $showAlbumPrompt) {
             TextField("相册名称", text: $albumName)
             Button("确定") { addFavoritesToAlbum() }
@@ -56,85 +42,171 @@ struct SwipeDeckView: View {
         }
     }
 
-    private func addFavoritesToAlbum() {
-        let ids = session.favoritedIDs
-        guard !ids.isEmpty else { return }
-        let name = albumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = name.isEmpty ? "精选" : name
+    // MARK: - 空状态
 
-        Task {
-            do {
-                try await PhotoLibrary.addToAlbum(ids: ids, title: title)
-                albumStatus = "已加入相册「\(title)」"
-            } catch {
-                albumStatus = "加入失败：\(error.localizedDescription)"
-            }
+    private var emptyView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 44))
+                .foregroundStyle(.white.opacity(0.5))
+            Text("这里没有可整理的项目")
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.6))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - 顶部 / 底部固定层
+
+    private var chrome: some View {
+        VStack(spacing: 0) {
+            topBar
+            Spacer(minLength: 0)
+            bottomBar
+        }
+    }
+
+    private var topBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+
+                VStack(spacing: 1) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(session.position) / \(session.total)")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+                .frame(maxWidth: .infinity)
+
+                Button {
+                    session.undo()
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!session.canUndo)
+                .opacity(session.canUndo ? 1 : 0.3)
+            }
+
+            // 细进度条，学相册里那种不抢眼的样式
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(.white.opacity(0.2))
+                    Capsule()
+                        .fill(.white)
+                        .frame(width: max(2, geo.size.width * session.progress))
+                }
+            }
+            .frame(height: 3)
+            .padding(.horizontal, 4)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+        .background(
+            LinearGradient(colors: [.black.opacity(0.65), .black.opacity(0)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+        )
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                barButton(title: "待删", symbol: "trash.fill", tint: .red) {
+                    commit(.delete)
+                }
+                barDivider
+                barButton(title: "保留", symbol: "eye.fill", tint: .green) {
+                    commit(.keep)
+                }
+                barDivider
+                barButton(title: "收藏", symbol: "heart.fill", tint: .yellow) {
+                    commit(.favorite)
+                }
+            }
+            .padding(.vertical, 8)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
+
+            Text("上滑待删 · 右滑保留 · 下滑收藏")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.55))
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+    }
+
+    private var barDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.12))
+            .frame(width: 1, height: 28)
+    }
+
+    private func barButton(title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 卡片堆
 
     private var deckView: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("\(session.position) / \(session.total)")
-                    .font(.footnote.weight(.medium))
-                    .monospacedDigit()
-                Spacer()
-                Text("上滑待删 · 右滑保留 · 下滑收藏")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+        ZStack {
+            ForEach(Array(session.upcoming.enumerated()), id: \.element.id) { offset, item in
+                MediaCardView(item: item)
+                    .scaleEffect(offset == 0 ? 1 : 1 - CGFloat(offset) * 0.04)
+                    .offset(
+                        x: offset == 0 ? drag.width : 0,
+                        y: offset == 0 ? drag.height : CGFloat(offset) * 10
+                    )
+                    .rotationEffect(.degrees(offset == 0 ? Double(drag.width / 24) : 0))
+                    .opacity(offset >= 2 ? 0.6 : 1)
+                    .zIndex(Double(10 - offset))
+                    .allowsHitTesting(offset == 0)
             }
-            .padding(.horizontal, 20)
 
-            ProgressView(value: session.progress)
-                .padding(.horizontal, 20)
-
-            ZStack {
-                ForEach(Array(session.upcoming.enumerated()), id: \.element.id) { offset, item in
-                    MediaCardView(item: item)
-                        .scaleEffect(offset == 0 ? 1 : 1 - CGFloat(offset) * 0.05)
-                        .offset(
-                            x: offset == 0 ? drag.width : 0,
-                            y: offset == 0 ? drag.height : CGFloat(offset) * 14
-                        )
-                        .rotationEffect(.degrees(offset == 0 ? Double(drag.width / 22) : 0))
-                        .opacity(offset >= 2 ? 0.55 : 1)
-                        .zIndex(Double(10 - offset))
-                        .allowsHitTesting(offset == 0)
-                }
-
-                actionHint
-                    .allowsHitTesting(false)
-            }
-            .aspectRatio(3.0 / 4.0, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 12)
-                    .onChanged { value in
-                        drag = value.translation
-                    }
-                    .onEnded { value in
-                        settle(value.translation)
-                    }
-            )
-
-            HStack(spacing: 28) {
-                roundButton(title: "待删", symbol: "arrow.up", tint: .red) {
-                    commit(.delete)
-                }
-                roundButton(title: "保留", symbol: "arrow.right", tint: .green) {
-                    commit(.keep)
-                }
-                roundButton(title: "收藏", symbol: "arrow.down", tint: .yellow) {
-                    commit(.favorite)
-                }
-            }
-            .padding(.top, 4)
+            actionHint
+                .allowsHitTesting(false)
         }
-        .padding(.bottom, 12)
+        .padding(.horizontal, 10)
+        .padding(.top, 92)
+        .padding(.bottom, 132)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 12)
+                .onChanged { value in
+                    drag = value.translation
+                }
+                .onEnded { value in
+                    settle(value.translation)
+                }
+        )
     }
 
     private var actionHint: some View {
@@ -159,24 +231,23 @@ struct SwipeDeckView: View {
             .clipShape(Capsule())
     }
 
-    private func roundButton(title: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(tint)
-                    .frame(width: 54, height: 54)
-                    .background(tint.opacity(0.14))
-                    .clipShape(Circle())
-                Text(title)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+    // MARK: - 结算
+
+    private func addFavoritesToAlbum() {
+        let ids = session.favoritedIDs
+        guard !ids.isEmpty else { return }
+        let name = albumName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let albumTitle = name.isEmpty ? "精选" : name
+
+        Task {
+            do {
+                try await PhotoLibrary.addToAlbum(ids: ids, title: albumTitle)
+                albumStatus = "已加入相册「\(albumTitle)」"
+            } catch {
+                albumStatus = "加入失败：\(error.localizedDescription)"
             }
         }
-        .buttonStyle(.plain)
     }
-
-    // MARK: - 结算
 
     private var summaryView: some View {
         VStack(spacing: 20) {
@@ -186,6 +257,7 @@ struct SwipeDeckView: View {
 
             Text("这一轮处理完了")
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
 
             HStack(spacing: 26) {
                 stat(value: session.deletedCount, label: "待删", color: .red)
@@ -201,7 +273,7 @@ struct SwipeDeckView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(session.deletedCount > 0 ? Color.accentColor : Color.gray.opacity(0.3))
+                        .background(session.deletedCount > 0 ? Color.accentColor : Color.white.opacity(0.15))
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
@@ -214,8 +286,8 @@ struct SwipeDeckView: View {
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color(UIColor.secondarySystemGroupedBackground))
-                        .foregroundStyle(session.favoritedCount > 0 ? Color.accentColor : Color.secondary)
+                        .background(.white.opacity(0.1))
+                        .foregroundStyle(session.favoritedCount > 0 ? Color.accentColor : Color.white.opacity(0.4))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .disabled(session.favoritedCount == 0)
@@ -223,7 +295,7 @@ struct SwipeDeckView: View {
                 if let albumStatus {
                     Text(albumStatus)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.6))
                 }
 
                 Button {
@@ -233,6 +305,7 @@ struct SwipeDeckView: View {
                         .font(.subheadline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
+                        .foregroundStyle(.white.opacity(0.8))
                 }
             }
             .padding(.horizontal, 32)
@@ -249,7 +322,7 @@ struct SwipeDeckView: View {
                 .foregroundStyle(color)
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.55))
         }
     }
 
@@ -288,37 +361,49 @@ struct SwipeDeckView: View {
     }
 }
 
+// MARK: - 单张卡片
+
 struct MediaCardView: View {
     let item: MediaItem
 
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(UIColor.secondarySystemBackground))
-
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                ProgressView()
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    ZStack {
+                        Color.white.opacity(0.06)
+                        ProgressView()
+                            .tint(.white)
+                    }
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(alignment: .topLeading) { kindBadge }
-        .overlay(alignment: .bottomLeading) { bottomInfo }
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 8)
-        .task(id: item.id) {
-            guard let asset = ThumbnailLoader.asset(id: item.id) else { return }
-            image = await ThumbnailLoader.load(asset, target: ThumbnailLoader.cardSize())
-        }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                if item.kind == .video {
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 54))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .shadow(radius: 6)
+                }
+            }
+            .overlay(alignment: .topLeading) { kindBadge }
+            .overlay(alignment: .bottomLeading) { bottomInfo }
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(.white.opacity(0.08), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
+            .task(id: item.id) {
+                guard let asset = ThumbnailLoader.asset(id: item.id) else { return }
+                let loaded = await ThumbnailLoader.load(asset, target: ThumbnailLoader.cardSize())
+                if let loaded { image = loaded }
+            }
     }
 
     private var kindBadge: some View {
@@ -333,7 +418,7 @@ struct MediaCardView: View {
         .background(.black.opacity(0.45))
         .foregroundStyle(.white)
         .clipShape(Capsule())
-        .padding(10)
+        .padding(12)
     }
 
     private var bottomInfo: some View {
@@ -358,7 +443,7 @@ struct MediaCardView: View {
         .background(.black.opacity(0.42))
         .foregroundStyle(.white)
         .clipShape(Capsule())
-        .padding(10)
+        .padding(12)
     }
 
     private var dateText: String {
