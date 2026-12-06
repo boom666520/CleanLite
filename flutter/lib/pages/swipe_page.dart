@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../media.dart';
 import '../photo_service.dart';
+import '../motion.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'basket_page.dart';
+import 'viewer_page.dart';
 
 enum _Action { delete, keep, favorite }
 
@@ -563,47 +565,94 @@ class _SwipePageState extends State<SwipePage> {
 
 // MARK: - 单张卡片
 
-class _SwipeCard extends StatelessWidget {
+class _SwipeCard extends StatefulWidget {
   final MediaItem item;
 
   const _SwipeCard({required this.item});
 
   @override
+  State<_SwipeCard> createState() => _SwipeCardState();
+}
+
+class _SwipeCardState extends State<_SwipeCard> {
+  bool _motion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _detect();
+  }
+
+  Future<void> _detect() async {
+    if (widget.item.kind == MediaKind.video) return;
+    final motion = await MotionPhoto.has(widget.item.asset);
+    if (mounted && motion) setState(() => _motion = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final size = MediaQuery.of(context).size;
     final ratio = MediaQuery.of(context).devicePixelRatio;
     final pxW = (size.width * ratio).clamp(720, 1440).toInt();
     final pxH = (size.height * ratio).clamp(1200, 2600).toInt();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x66000000),
-              blurRadius: 12,
-              offset: Offset(0, 8)),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AssetThumb(asset: item.asset, pxW: pxW, pxH: pxH),
-          if (item.kind == MediaKind.video)
-            const Center(
-              child: Icon(Icons.play_circle_fill,
-                  size: 54, color: Colors.white70),
-            ),
-          Positioned(left: 12, top: 12, child: _kindBadge()),
-          Positioned(left: 12, bottom: 12, child: _dateBadge()),
-        ],
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ViewerPage(item: item),
+        ));
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C1C1E),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 12,
+                offset: Offset(0, 8)),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AssetThumb(asset: item.asset, pxW: pxW, pxH: pxH),
+            if (item.kind == MediaKind.video)
+              const Center(
+                child: Icon(Icons.play_circle_fill,
+                    size: 54, color: Colors.white70),
+              ),
+            Positioned(left: 12, top: 12, child: _kindBadge(item)),
+            Positioned(right: 12, top: 12, child: _expandBadge()),
+            Positioned(left: 12, bottom: 12, child: _dateBadge(item)),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _kindBadge() {
+  Widget _expandBadge() {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.35),
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.zoom_out_map, size: 14, color: Colors.white),
+    );
+  }
+
+  Widget _kindBadge(MediaItem item) {
+    final label = _motion && item.kind == MediaKind.photo
+        ? MediaKind.live.label
+        : item.kind.label;
+    final icon = _motion && item.kind == MediaKind.photo
+        ? kindIcon(MediaKind.live)
+        : kindIcon(item.kind);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
@@ -613,16 +662,16 @@ class _SwipeCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(kindIcon(item.kind), size: 11, color: Colors.white),
+          Icon(icon, size: 11, color: Colors.white),
           const SizedBox(width: 4),
-          Text(item.kind.label,
+          Text(label,
               style: const TextStyle(color: Colors.white, fontSize: 10)),
         ],
       ),
     );
   }
 
-  Widget _dateBadge() {
+  Widget _dateBadge(MediaItem item) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
