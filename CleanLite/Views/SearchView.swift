@@ -25,6 +25,7 @@ struct SearchView: View {
 
     @State private var deckItems: [MediaItem] = []
     @State private var showDeck = false
+    @State private var viewerItem: MediaItem?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
@@ -47,6 +48,9 @@ struct SearchView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showDeck) {
                 SwipeDeckView(title: "搜索结果", items: deckItems)
+            }
+            .fullScreenCover(item: $viewerItem) { item in
+                ViewerPage(item: item)
             }
             .alert("提示", isPresented: Binding(
                 get: { message != nil },
@@ -142,7 +146,12 @@ struct SearchView: View {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 3) {
                             ForEach(results) { item in
-                                ThumbCell(id: item.id)
+                                Button {
+                                    viewerItem = item
+                                } label: {
+                                    ThumbCell(id: item.id)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(3)

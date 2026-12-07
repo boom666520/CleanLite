@@ -10,6 +10,7 @@ struct SwipeDeckView: View {
     @State private var showAlbumPrompt = false
     @State private var albumName = "精选"
     @State private var albumStatus: String?
+    @State private var viewerItem: MediaItem?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -33,6 +34,9 @@ struct SwipeDeckView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
+        .fullScreenCover(item: $viewerItem) { item in
+            ViewerPage(item: item)
+        }
         .alert("加入相册", isPresented: $showAlbumPrompt) {
             TextField("相册名称", text: $albumName)
             Button("确定") { addFavoritesToAlbum() }
@@ -207,6 +211,11 @@ struct SwipeDeckView: View {
                     settle(value.translation)
                 }
         )
+        .onTapGesture {
+            if let current = session.current {
+                viewerItem = current
+            }
+        }
     }
 
     private var actionHint: some View {

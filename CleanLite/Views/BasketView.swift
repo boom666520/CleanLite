@@ -16,6 +16,7 @@ struct BasketContent: View {
     @State private var isDeleting = false
     @State private var showConfirm = false
     @State private var message: String?
+    @State private var viewerItem: MediaItem?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
@@ -39,6 +40,9 @@ struct BasketContent: View {
         }
         .task(id: basket.count) {
             items = PhotoLibrary.items(for: basket.ids)
+        }
+        .fullScreenCover(item: $viewerItem) { item in
+            ViewerPage(item: item)
         }
         .confirmationDialog(
             "删除这 \(basket.count) 项？",
@@ -80,7 +84,12 @@ struct BasketContent: View {
                 LazyVGrid(columns: columns, spacing: 3) {
                     ForEach(items) { item in
                         ZStack(alignment: .topTrailing) {
-                            ThumbCell(id: item.id)
+                            Button {
+                                viewerItem = item
+                            } label: {
+                                ThumbCell(id: item.id)
+                            }
+                            .buttonStyle(.plain)
 
                             Button {
                                 basket.remove(item.id)
