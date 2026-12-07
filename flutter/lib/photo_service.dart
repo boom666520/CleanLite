@@ -8,6 +8,11 @@ import 'media.dart';
 class PhotoService {
   static AssetPathEntity? _allAlbum;
 
+  // 整库列表只取一次，30 秒内重复进按月/随机直接用缓存，
+  // 否则每点一个月都要把全库 id 从系统搬一遍，点一次卡一次。
+  static List<AssetEntity>? _allCache;
+  static DateTime _cacheAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   static Future<bool> ensurePermission() async {
     final state = await PhotoManager.requestPermissionExtend();
     return state.isAuth || state.hasAccess;
@@ -24,12 +29,21 @@ class PhotoService {
     return _allAlbum;
   }
 
-  static Future<List<AssetEntity>> allAssets() async {
+  static Future<List<AssetEntity>> allAssets({bool force = false}) async {
+    final cached = _allCache;
+    if (!force &&
+        cached != null &&
+        DateTime.now().difference(_cacheAt).inSeconds < 30) {
+      return cached;
+    }
     final album = await _albumAll();
     if (album == null) return const [];
     final total = await album.assetCountAsync;
     if (total <= 0) return const [];
-    return album.getAssetListRange(start: 0, end: total);
+    final list = await album.getAssetListRange(start: 0, end: total);
+    _allCache = list;
+    _cacheAt = DateTime.now();
+    return list;
   }
 
   static Future<List<MonthBucket>> monthBuckets() async {
