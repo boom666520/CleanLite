@@ -5,6 +5,7 @@ import '../photo_service.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'about_page.dart';
+import 'favorites_page.dart';
 import 'month_page.dart';
 import 'swipe_page.dart';
 
@@ -63,6 +64,18 @@ class _HomePageState extends State<HomePage> {
                         tint: Color(0xFFFF9F0A),
                       ),
                     ),
+                    if (!Store.instance.showFavoritesTab) ...[
+                      const SizedBox(height: 12),
+                      _tap(
+                          context,
+                          const FavoritesPage(),
+                          const EntryCard(
+                            title: '收藏',
+                            subtitle: '下滑收藏的都在这里，点开能看大图',
+                            icon: Icons.favorite,
+                            tint: Color(0xFFFF2D55),
+                          )),
+                    ],
                     const SizedBox(height: 12),
                     _tap(
                         context,

@@ -31,12 +31,21 @@ class _FavoritesPageState extends State<FavoritesPage> {
     super.dispose();
   }
 
+  List<String> _lastIds = const [];
+
   void _onStoreChange() {
-    if (mounted) _refresh();
+    if (!mounted) return;
+    final ids = Store.instance.favorites.toList();
+    if (ids.length == _lastIds.length &&
+        ids.every((e) => _lastIds.contains(e))) {
+      return;
+    }
+    _refresh();
   }
 
   Future<void> _refresh() async {
     final ids = Store.instance.favorites.toList();
+    _lastIds = ids;
     if (ids.isEmpty) {
       if (!mounted) return;
       setState(() {

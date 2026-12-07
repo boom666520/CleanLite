@@ -20,22 +20,25 @@ class _RootPageState extends State<RootPage> {
   @override
   Widget build(BuildContext context) {
     final pending = Store.instance.basket.length;
+    final showFav = Store.instance.showFavoritesTab;
+    final pages = <Widget>[
+      const HomePage(),
+      const BasketPage(),
+      if (showFav) const FavoritesPage(),
+      const SearchPage(),
+    ];
+    final index = _index.clamp(0, pages.length - 1);
 
     return AnimatedBuilder(
       animation: Store.instance,
       builder: (context, _) {
         return Scaffold(
           body: IndexedStack(
-            index: _index,
-            children: const [
-              HomePage(),
-              BasketPage(),
-              FavoritesPage(),
-              SearchPage(),
-            ],
+            index: index,
+            children: pages,
           ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
+            selectedIndex: index,
             onDestinationSelected: (i) => setState(() => _index = i),
             destinations: [
               const NavigationDestination(
@@ -56,11 +59,12 @@ class _RootPageState extends State<RootPage> {
                 ),
                 label: '待删',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.favorite_border),
-                selectedIcon: Icon(Icons.favorite),
-                label: '收藏',
-              ),
+              if (showFav)
+                const NavigationDestination(
+                  icon: Icon(Icons.favorite_border),
+                  selectedIcon: Icon(Icons.favorite),
+                  label: '收藏',
+                ),
               const NavigationDestination(
                 icon: Icon(Icons.search),
                 label: '搜索',
