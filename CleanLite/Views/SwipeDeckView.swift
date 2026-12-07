@@ -15,7 +15,7 @@ struct SwipeDeckView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color(.systemBackground).ignoresSafeArea()
 
             if items.isEmpty {
                 emptyView
@@ -23,7 +23,7 @@ struct SwipeDeckView: View {
                 summaryView
             } else if session.current == nil {
                 ProgressView()
-                    .tint(.white)
+                    .tint(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear { session.load(items) }
             } else {
@@ -33,7 +33,6 @@ struct SwipeDeckView: View {
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(.dark)
         .fullScreenCover(item: $viewerItem) { item in
             ViewerPage(item: item)
         }
@@ -52,10 +51,10 @@ struct SwipeDeckView: View {
         VStack(spacing: 12) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 44))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.secondary)
             Text("这里没有可整理的项目")
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -88,7 +87,7 @@ struct SwipeDeckView: View {
                     Text("\(session.position) / \(session.total)")
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
 
@@ -108,21 +107,21 @@ struct SwipeDeckView: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(.white.opacity(0.2))
+                        .fill(Color.primary.opacity(0.15))
                     Capsule()
-                        .fill(.white)
+                        .fill(Color.primary.opacity(0.75))
                         .frame(width: max(2, geo.size.width * session.progress))
                 }
             }
             .frame(height: 3)
             .padding(.horizontal, 4)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 12)
         .background(
-            LinearGradient(colors: [.black.opacity(0.65), .black.opacity(0)],
+            LinearGradient(colors: [Color(.systemBackground).opacity(0.96), Color(.systemBackground).opacity(0)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .top)
         )
@@ -145,11 +144,11 @@ struct SwipeDeckView: View {
             }
             .padding(.vertical, 8)
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
+            .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
 
             Text("上滑待删 · 右滑保留 · 下滑收藏")
                 .font(.caption2)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
@@ -157,7 +156,7 @@ struct SwipeDeckView: View {
 
     private var barDivider: some View {
         Rectangle()
-            .fill(.white.opacity(0.12))
+            .fill(Color.primary.opacity(0.12))
             .frame(width: 1, height: 28)
     }
 
@@ -169,7 +168,7 @@ struct SwipeDeckView: View {
                     .foregroundStyle(tint)
                 Text(title)
                     .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 2)
@@ -266,7 +265,7 @@ struct SwipeDeckView: View {
 
             Text("这一轮处理完了")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
 
             HStack(spacing: 26) {
                 stat(value: session.deletedCount, label: "待删", color: .red)
@@ -282,7 +281,7 @@ struct SwipeDeckView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(session.deletedCount > 0 ? Color.accentColor : Color.white.opacity(0.15))
+                        .background(session.deletedCount > 0 ? Color.accentColor : Color.primary.opacity(0.12))
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
@@ -295,8 +294,8 @@ struct SwipeDeckView: View {
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(.white.opacity(0.1))
-                        .foregroundStyle(session.favoritedCount > 0 ? Color.accentColor : Color.white.opacity(0.4))
+                        .background(Color.primary.opacity(0.07))
+                        .foregroundStyle(session.favoritedCount > 0 ? Color.accentColor : Color.secondary)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .disabled(session.favoritedCount == 0)
@@ -304,7 +303,7 @@ struct SwipeDeckView: View {
                 if let albumStatus {
                     Text(albumStatus)
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(.secondary)
                 }
 
                 Button {
@@ -314,7 +313,7 @@ struct SwipeDeckView: View {
                         .font(.subheadline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 32)
@@ -331,7 +330,7 @@ struct SwipeDeckView: View {
                 .foregroundStyle(color)
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -386,7 +385,7 @@ struct MediaCardView: View {
                         .scaledToFill()
                 } else {
                     ZStack {
-                        Color.white.opacity(0.06)
+                        Color.primary.opacity(0.06)
                         ProgressView()
                             .tint(.white)
                     }
@@ -405,9 +404,9 @@ struct MediaCardView: View {
             .overlay(alignment: .bottomLeading) { bottomInfo }
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(.white.opacity(0.08), lineWidth: 1)
+                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 8)
             .task(id: item.id) {
                 guard let asset = ThumbnailLoader.asset(id: item.id) else { return }
                 let loaded = await ThumbnailLoader.load(asset, target: ThumbnailLoader.cardSize())

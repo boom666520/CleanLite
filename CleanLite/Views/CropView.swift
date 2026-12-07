@@ -1,17 +1,18 @@
 import Photos
-import UIKit
 import SwiftUI
+import UIKit
 
 /// 裁剪：拖四个角缩放、拖框体移动，保存成一张新照片，原图不动。
+/// 裁剪框统一用归一化坐标（0~1）存，缩放、旋转、尺寸变化都不会错位。
 struct CropView: View {
     let asset: PHAsset
     let source: UIImage?
 
     @State private var image: UIImage?
-    @State private var display: CGRect = .zero
-    @State private var crop: CGRect = .zero
-    @State private var startCrop: CGRect = .zero
-    @State private var mode: CropHandle = .none
+    @State private var failed = false
+    @State private var frame = CropFrame.initial
+    @State private var startFrame = CropFrame.initial
+    @State private var handle: CropHandle = .none
     @State private var dragging = false
     @State private var saving = false
     @State private var tip: String?
@@ -19,18 +20,17 @@ struct CropView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                topBar
-                canvas
-                bottomBar
-            }
+        VStack(spacing: 0) {
+            topBar
+            content
+            bottomBar
         }
+        .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .task { await load() }
     }
+
+    // MARK: - 顶栏 / 底栏
 
     private var topBar: some View {
         HStack {
@@ -40,153 +40,189 @@ struct CropView: View {
             Text("裁剪").font(.headline).foregroundStyle(.white)
             Spacer()
             Button(saving ? "保存中…" : "保存") { save() }
-                .foregroundStyle(saving ? .white.opacity(0.4) : .white)
-                .disabled(saving || image == nil)
+                .foregroundStyle(image == nil || saving ? Color.white.opacity(0.35) : Color.white)
+                .disabled(image == nil || saving)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    @ViewBuilder
-    private var canvas: some View {
-        if let image {
-            GeometryReader { geo in
-                let fitted = fitRect(image.size, in: geo.size)
-                ZStack(alignment: .topLeading) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .frame(width: fitted.width, height: fitted.height)
-                        .offset(x: fitted.minX, y: fitted.minY)
-
-                    Canvas { ctx, size in
-                        var overlay = Path(CGRect(origin: .zero, size: size))
-                        overlay.addRect(crop)
-                        ctx.fill(overlay,
-                                 with: .color(.black.opacity(0.55)),
-                                 style: FillStyle(eoFill: true))
-
-                        var border = Path()
-                        border.addRect(crop)
-                        ctx.stroke(border, with: .color(.white), lineWidth: 1.2)
-
-                        var thirds = Path()
-                        for i in 1..<3 {
-                            let x = crop.minX + crop.width * CGFloat(i) / 3
-                            let y = crop.minY + crop.height * CGFloat(i) / 3
-                            thirds.move(to: CGPoint(x: x, y: crop.minY))
-                            thirds.addLine(to: CGPoint(x: x, y: crop.maxY))
-                            thirds.move(to: CGPoint(x: crop.minX, y: y))
-                            thirds.addLine(to: CGPoint(x: crop.maxX, y: y))
-                        }
-                        ctx.stroke(thirds,
-                                   with: .color(.white.opacity(0.4)),
-                                   lineWidth: 0.7)
-
-                        var corners = Path()
-                        let len: CGFloat = 18
-                        for corner in [crop.origin,
-                                       CGPoint(x: crop.maxX, y: crop.minY),
-                                       CGPoint(x: crop.minX, y: crop.maxY),
-                                       CGPoint(x: crop.maxX, y: crop.maxY)] {
-                            let sx: CGFloat = corner.x == crop.minX ? 1 : -1
-                            let sy: CGFloat = corner.y == crop.minY ? 1 : -1
-                            corners.move(to: corner)
-                            corners.addLine(to: CGPoint(x: corner.x + len * sx, y: corner.y))
-                            corners.move(to: corner)
-                            corners.addLine(to: CGPoint(x: corner.x, y: corner.y + len * sy))
-                        }
-                        ctx.stroke(corners,
-                                   with: .color(.white),
-                                   lineWidth: 3)
-                    }
-                    .allowsHitTesting(false)
-                }
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            if !dragging {
-                                dragging = true
-                                startCrop = crop
-                                mode = hitTest(value.startLocation, crop: crop)
-                            }
-                            update(value.translation, display: fitted)
-                        }
-                        .onEnded { _ in
-                            dragging = false
-                            mode = .none
-                        }
-                )
-                .onAppear {
-                    display = fitted
-                    if crop == .zero {
-                        crop = fitted.insetBy(dx: fitted.width * 0.08,
-                                              dy: fitted.height * 0.08)
-                    }
-                }
-                .onChange(of: geo.size) { newSize in
-                    display = fitRect(image.size, in: newSize)
-                }
-            }
-            .padding(.horizontal, 8)
-        } else {
-            ProgressView().tint(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        .padding(.vertical, 12)
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 6) {
-            Text(tip ?? "拖四个角改框，拖框内移动")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.55))
+        VStack(spacing: 8) {
+            if let tip {
+                Text(tip)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            } else {
+                Text("拖四个角改框，拖框内移动")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    frame = .initial
+                }
+            } label: {
+                Text("重置")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(0.12), in: Capsule())
+                    .foregroundStyle(.white.opacity(0.9))
+            }
         }
         .padding(.vertical, 12)
     }
 
+    // MARK: - 画面
+
+    @ViewBuilder
+    private var content: some View {
+        if let image {
+            GeometryReader { geo in
+                let box = fit(image.size, in: geo.size)
+                let rect = frame.rect(in: box)
+
+                ZStack(alignment: .topLeading) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .frame(width: box.width, height: box.height)
+                        .position(x: box.midX, y: box.midY)
+
+                    Canvas { ctx, _ in
+                        var outside = Path(CGRect(origin: .zero, size: geo.size))
+                        outside.addRect(rect)
+                        ctx.fill(outside,
+                                 with: .color(.black.opacity(0.6)),
+                                 style: FillStyle(eoFill: true))
+
+                        var border = Path()
+                        border.addRect(rect)
+                        ctx.stroke(border, with: .color(.white), lineWidth: 1)
+
+                        var thirds = Path()
+                        for i in 1..<3 {
+                            let x = rect.minX + rect.width * CGFloat(i) / 3
+                            let y = rect.minY + rect.height * CGFloat(i) / 3
+                            thirds.move(to: CGPoint(x: x, y: rect.minY))
+                            thirds.addLine(to: CGPoint(x: x, y: rect.maxY))
+                            thirds.move(to: CGPoint(x: rect.minX, y: y))
+                            thirds.addLine(to: CGPoint(x: rect.maxX, y: y))
+                        }
+                        ctx.stroke(thirds, with: .color(.white.opacity(0.35)), lineWidth: 0.6)
+
+                        let corners = [rect.origin,
+                                       CGPoint(x: rect.maxX, y: rect.minY),
+                                       CGPoint(x: rect.minX, y: rect.maxY),
+                                       CGPoint(x: rect.maxX, y: rect.maxY)]
+                        for idx in 0..<corners.count {
+                            let corner = corners[idx]
+                            let sx: CGFloat = (idx == 0 || idx == 2) ? 1 : -1
+                            let sy: CGFloat = (idx == 0 || idx == 1) ? 1 : -1
+                            let path = Path { p in
+                                p.move(to: CGPoint(x: corner.x + 20 * sx, y: corner.y))
+                                p.addLine(to: CGPoint(x: corner.x + 20 * sx, y: corner.y + 6 * sy))
+                                p.addLine(to: CGPoint(x: corner.x + 6 * sx, y: corner.y + 6 * sy))
+                                p.addLine(to: CGPoint(x: corner.x, y: corner.y + 20 * sy))
+                            }
+                            ctx.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .allowsHitTesting(false)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                        .onChanged { value in
+                            if !dragging {
+                                dragging = true
+                                begin(at: value.startLocation, box: box)
+                            }
+                            update(value.translation, box: box)
+                        }
+                        .onEnded { _ in
+                            dragging = false
+                            handle = .none
+                            tip = nil
+                        }
+                )
+            }
+        } else if failed {
+            VStack(spacing: 10) {
+                Text("这张读不出来，没法裁剪")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.7))
+                Button("返回") { dismiss() }
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ProgressView()
+                .tint(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     // MARK: - 手势
 
-    private func hitTest(_ point: CGPoint, crop: CGRect) -> CropHandle {
-        let touch: CGFloat = 38
-        if hypot(point.x - crop.minX, point.y - crop.minY) < touch { return .topLeft }
-        if hypot(point.x - crop.maxX, point.y - crop.minY) < touch { return .topRight }
-        if hypot(point.x - crop.minX, point.y - crop.maxY) < touch { return .bottomLeft }
-        if hypot(point.x - crop.maxX, point.y - crop.maxY) < touch { return .bottomRight }
-        if crop.contains(point) { return .move }
+    private func begin(at point: CGPoint, box: CGRect) {
+        startFrame = frame
+        handle = hitTest(point, box: box)
+        if handle == .none {
+            tip = "点住框内或四个角再拖"
+        }
+    }
+
+    private func hitTest(_ point: CGPoint, box: CGRect) -> CropHandle {
+        let rect = frame.rect(in: box)
+        let touch: CGFloat = 46
+        if hypot(point.x - rect.minX, point.y - rect.minY) < touch { return .topLeft }
+        if hypot(point.x - rect.maxX, point.y - rect.minY) < touch { return .topRight }
+        if hypot(point.x - rect.minX, point.y - rect.maxY) < touch { return .bottomLeft }
+        if hypot(point.x - rect.maxX, point.y - rect.maxY) < touch { return .bottomRight }
+        if rect.insetBy(dx: -8, dy: -8).contains(point) { return .move }
         return .none
     }
 
-    private func update(_ translation: CGSize, display: CGRect) {
-        guard mode != .none else { return }
-        let minSize: CGFloat = 60
-        var c = startCrop
+    private func update(_ translation: CGSize, box: CGRect) {
+        guard handle != .none, box.width > 1, box.height > 1 else { return }
+        let dx = translation.width / box.width
+        let dy = translation.height / box.height
+        func clamp(_ v: CGFloat) -> CGFloat { min(max(v, 0), 1) }
 
-        switch mode {
+        let minSide: CGFloat = 0.1
+        var f = startFrame
+
+        switch handle {
         case .topLeft:
-            let x = min(max(startCrop.minX + translation.width, display.minX), startCrop.maxX - minSize)
-            let y = min(max(startCrop.minY + translation.height, display.minY), startCrop.maxY - minSize)
-            c = CGRect(x: x, y: y, width: startCrop.maxX - x, height: startCrop.maxY - y)
+            let x = min(max(f.x + dx, 0), f.x + f.w - minSide)
+            let y = min(max(f.y + dy, 0), f.y + f.h - minSide)
+            f = CropFrame(x: x, y: y, w: f.x + f.w - x, h: f.y + f.h - y)
         case .topRight:
-            let y = min(max(startCrop.minY + translation.height, display.minY), startCrop.maxY - minSize)
-            let x = min(max(startCrop.maxX + translation.width, startCrop.minX + minSize), display.maxX)
-            c = CGRect(x: startCrop.minX, y: y, width: x - startCrop.minX, height: startCrop.maxY - y)
+            let y = min(max(f.y + dy, 0), f.y + f.h - minSide)
+            let x = min(max(f.x + f.w + dx, f.x + minSide), 1)
+            f = CropFrame(x: f.x, y: y, w: x - f.x, h: f.y + f.h - y)
         case .bottomLeft:
-            let x = min(max(startCrop.minX + translation.width, display.minX), startCrop.maxX - minSize)
-            let y = min(max(startCrop.maxY + translation.height, startCrop.minY + minSize), display.maxY)
-            c = CGRect(x: x, y: startCrop.minY, width: startCrop.maxX - x, height: y - startCrop.minY)
+            let x = min(max(f.x + dx, 0), f.x + f.w - minSide)
+            let y = min(max(f.y + f.h + dy, f.y + minSide), 1)
+            f = CropFrame(x: x, y: f.y, w: f.x + f.w - x, h: y - f.y)
         case .bottomRight:
-            let x = min(max(startCrop.maxX + translation.width, startCrop.minX + minSize), display.maxX)
-            let y = min(max(startCrop.maxY + translation.height, startCrop.minY + minSize), display.maxY)
-            c = CGRect(x: startCrop.minX, y: startCrop.minY, width: x - startCrop.minX, height: y - startCrop.minY)
+            let x = min(max(f.x + f.w + dx, f.x + minSide), 1)
+            let y = min(max(f.y + f.h + dy, f.y + minSide), 1)
+            f = CropFrame(x: f.x, y: f.y, w: x - f.x, h: y - f.y)
         case .move:
-            let dx = min(max(translation.width, display.minX - startCrop.minX), display.maxX - startCrop.maxX)
-            let dy = min(max(translation.height, display.minY - startCrop.minY), display.maxY - startCrop.maxY)
-            c = startCrop.offsetBy(dx: dx, dy: dy)
+            let x = clamp(f.x + dx)
+            let y = clamp(f.y + dy)
+            f = CropFrame(x: min(x, 1 - f.w), y: min(y, 1 - f.h), w: f.w, h: f.h)
         case .none:
-            break
+            return
         }
 
-        crop = c
+        frame = f
     }
 
     // MARK: - 数据
@@ -196,40 +232,39 @@ struct CropView: View {
             image = source
             return
         }
-        image = await MediaLoader.fullImage(asset)
+        let loaded = await MediaLoader.fullImage(asset)
+        image = loaded
+        failed = (loaded == nil)
     }
 
     private func save() {
         guard let image else { return }
-        guard display != .zero else {
-            tip = "找不到可裁剪的区域"
-            return
-        }
-
         saving = true
-        let normalized = image.normalized()
-        let factor = normalized.size.width / display.width
-        let pixelRect = CGRect(
-            x: (crop.minX - display.minX) * factor * normalized.scale,
-            y: (crop.minY - display.minY) * factor * normalized.scale,
-            width: crop.width * factor * normalized.scale,
-            height: crop.height * factor * normalized.scale
-        ).integral
+        tip = nil
 
-        guard let cg = normalized.cgImage,
-              let croppedCG = cg.cropping(to: pixelRect) else {
+        let flat = image.normalized()
+        let pixelW = flat.size.width * flat.scale
+        let pixelH = flat.size.height * flat.scale
+        let rect = CGRect(x: frame.x * pixelW,
+                          y: frame.y * pixelH,
+                          width: frame.w * pixelW,
+                          height: frame.h * pixelH).integral
+
+        guard rect.width >= 2, rect.height >= 2,
+              let cg = flat.cgImage,
+              let cut = cg.cropping(to: rect) else {
             saving = false
-            tip = "裁剪失败，换个框试试"
+            tip = "这块太小了，把框拉大一点"
             return
         }
-        let cropped = UIImage(cgImage: croppedCG,
-                              scale: normalized.scale,
-                              orientation: .up)
+
+        let result = UIImage(cgImage: cut, scale: flat.scale, orientation: .up)
 
         Task {
             do {
-                try await MediaLoader.save(cropped)
-                saving = false
+                try await MediaLoader.save(result)
+                tip = "已存为新照片"
+                try? await Task.sleep(nanoseconds: 600_000_000)
                 dismiss()
             } catch {
                 saving = false
@@ -238,9 +273,9 @@ struct CropView: View {
         }
     }
 
-    private func fitRect(_ imageSize: CGSize, in bounds: CGSize) -> CGRect {
+    private func fit(_ imageSize: CGSize, in bounds: CGSize) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0,
-              bounds.width > 0, bounds.height > 0 else { return .zero }
+              bounds.width > 1, bounds.height > 1 else { return .zero }
         let scale = min(bounds.width / imageSize.width,
                         bounds.height / imageSize.height)
         let width = imageSize.width * scale
@@ -249,6 +284,23 @@ struct CropView: View {
                       y: (bounds.height - height) / 2,
                       width: width,
                       height: height)
+    }
+}
+
+/// 归一化裁剪框（单位：整张图的比例 0~1）。
+struct CropFrame: Equatable {
+    var x: CGFloat
+    var y: CGFloat
+    var w: CGFloat
+    var h: CGFloat
+
+    static let initial = CropFrame(x: 0.06, y: 0.06, w: 0.88, h: 0.88)
+
+    func rect(in box: CGRect) -> CGRect {
+        CGRect(x: box.minX + x * box.width,
+               y: box.minY + y * box.height,
+               width: w * box.width,
+               height: h * box.height)
     }
 }
 
