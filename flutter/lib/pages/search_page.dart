@@ -5,6 +5,7 @@ import '../photo_service.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'swipe_page.dart';
+import 'viewer_page.dart';
 
 enum _Filter { date, screenshot, video, gif, favorite }
 
@@ -157,14 +158,34 @@ class _SearchPageState extends State<SearchPage> {
               crossAxisSpacing: 3,
             ),
             itemCount: _results.length,
-            itemBuilder: (context, i) => ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: AssetThumb(
-                asset: _results[i].asset,
-                pxW: 320,
-                pxH: 320,
-              ),
-            ),
+            itemBuilder: (context, i) {
+              final item = _results[i];
+              return GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ViewerPage(item: item),
+                  ));
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: AssetThumb(
+                        asset: item.asset,
+                        pxW: 320,
+                        pxH: 320,
+                      ),
+                    ),
+                    if (item.kind == MediaKind.video)
+                      const Center(
+                        child: Icon(Icons.play_circle_fill,
+                            size: 26, color: Colors.white70),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
         Container(

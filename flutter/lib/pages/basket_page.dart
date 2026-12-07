@@ -4,6 +4,7 @@ import '../media.dart';
 import '../photo_service.dart';
 import '../store.dart';
 import '../widgets.dart';
+import 'viewer_page.dart';
 
 class BasketPage extends StatefulWidget {
   const BasketPage({super.key});
@@ -96,10 +97,25 @@ class _BasketPageState extends State<BasketPage> {
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: AssetThumb(asset: item.asset, pxW: 320, pxH: 320),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ViewerPage(item: item),
+                      ));
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child:
+                          AssetThumb(asset: item.asset, pxW: 320, pxH: 320),
+                    ),
                   ),
+                  if (item.kind == MediaKind.video)
+                    const Center(
+                      child: IgnorePointer(
+                        child: Icon(Icons.play_circle_fill,
+                            size: 26, color: Colors.white70),
+                      ),
+                    ),
                   Positioned(
                     right: 2,
                     top: 2,
