@@ -144,6 +144,22 @@ enum PhotoLibrary {
         )
     }
 
+    /// 收藏的全库照片/视频，按时间倒序。
+    static func favoriteAssets() -> [PHAsset] {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(
+            format: "isFavorite == YES AND (mediaType == %d OR mediaType == %d)",
+            PHAssetMediaType.image.rawValue,
+            PHAssetMediaType.video.rawValue
+        )
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let fetch = PHAsset.fetchAssets(with: options)
+        var list: [PHAsset] = []
+        list.reserveCapacity(fetch.count)
+        fetch.enumerateObjects { asset, _, _ in list.append(asset) }
+        return list
+    }
+
     static func items(for ids: [String]) -> [MediaItem] {
         guard !ids.isEmpty else { return [] }
         let fetch = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)

@@ -16,6 +16,7 @@ struct CropView: View {
     @State private var dragging = false
     @State private var saving = false
     @State private var tip: String?
+    @AppStorage("cropKeepOriginal") private var keepOriginal = true
 
     @Environment(\.dismiss) private var dismiss
 
@@ -49,6 +50,21 @@ struct CropView: View {
 
     private var bottomBar: some View {
         VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text("保留原照片")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.85))
+                Toggle("", isOn: $keepOriginal)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .scaleEffect(0.85)
+                    .disabled(saving)
+            }
+
+            Text(keepOriginal ? "存成新的一张，原图不动" : "存成新的一张，存完删掉原图")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.45))
+
             if let tip {
                 Text(tip)
                     .font(.caption)
@@ -263,8 +279,19 @@ struct CropView: View {
         Task {
             do {
                 try await MediaLoader.save(result)
-                tip = "已存为新照片"
-                try? await Task.sleep(nanoseconds: 600_000_000)
+
+                var doneTip = "已存为新照片"
+                if !keepOriginal {
+                    do {
+                        try await PhotoLibrary.delete(ids: [asset.localIdentifier])
+                        doneTip = "已存为新照片，原图已删"
+                    } catch {
+                        doneTip = "新图已存，原图没删掉（可能取消了确认）"
+                    }
+                }
+
+                tip = doneTip
+                try? await Task.sleep(nanoseconds: 800_000_000)
                 dismiss()
             } catch {
                 saving = false

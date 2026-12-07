@@ -22,6 +22,9 @@ struct RootView: View {
                 .tabItem { Label("待删", systemImage: "trash.fill") }
                 .badge(basket.count)
 
+            FavoritesView()
+                .tabItem { Label("收藏", systemImage: "heart.fill") }
+
             SearchView()
                 .tabItem { Label("搜索", systemImage: "magnifyingglass") }
         }
