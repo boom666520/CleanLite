@@ -66,7 +66,18 @@ struct ViewerPage: View {
                 LivePhotoRepresentable(livePhoto: livePhoto)
                     .ignoresSafeArea()
             } else {
-                zoomable
+                ZStack {
+                    zoomable
+                    if !loading {
+                        VStack {
+                            Spacer()
+                            Text("这张实况读不出来，先按静态图看")
+                                .font(.footnote)
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.bottom, 40)
+                        }
+                    }
+                }
             }
         default:
             zoomable
@@ -111,7 +122,7 @@ struct ViewerPage: View {
             Spacer()
 
             if item.kind == .livePhoto, livePhoto != nil {
-                Label("实况", systemImage: "livephoto")
+                Label("长按播实况", systemImage: "livephoto")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.8))
             }
@@ -228,17 +239,46 @@ struct ZoomableImage: UIViewRepresentable {
 struct LivePhotoRepresentable: UIViewRepresentable {
     let livePhoto: PHLivePhoto
 
-    func makeUIView(context: Context) -> PHLivePhotoView {
-        let view = PHLivePhotoView()
+    func makeUIView(context: Context) -> LivePhotoHostView {
+        let view = LivePhotoHostView()
         view.contentMode = .scaleAspectFit
+        view.clipsToBounds = true
         view.livePhoto = livePhoto
-        view.startPlayback(with: .full)
         return view
     }
 
-    func updateUIView(_ view: PHLivePhotoView, context: Context) {
+    func updateUIView(_ view: LivePhotoHostView, context: Context) {
         if view.livePhoto !== livePhoto {
             view.livePhoto = livePhoto
+        }
+        view.startHintWhenReady()
+    }
+}
+
+/// 关键点：PVLivePhotoView 在拿到真实尺寸之前不能启动播放，
+/// 否则会在内部布局里算出非法数值直接崩。这里等 window 和 bounds 都就绪再动手。
+final class LivePhotoHostView: PHLivePhotoView {
+    private var hinted = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        startHintWhenReady()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        startHintWhenReady()
+    }
+
+    func startHintWhenReady() {
+        guard !hinted, window != nil, bounds.width > 2, bounds.height > 2, livePhoto != nil else {
+            return
+        }
+        hinted = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self, self.window != nil, self.livePhoto != nil,
+                  self.bounds.width > 2, self.bounds.height > 2 else { return }
+            self.startPlayback(with: .hint)
         }
     }
 }

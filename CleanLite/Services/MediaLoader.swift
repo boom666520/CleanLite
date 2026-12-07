@@ -33,46 +33,41 @@ enum MediaLoader {
         }
     }
 
-    /// 实况照片：把原图和配对的视频各写一份到临时目录，再合成 PHLivePhoto。
+    /// 实况照片：走系统 requestLivePhoto，iCloud 上的原图也能取到；
+    /// 读不出来就返回 nil，由界面退回静态大图，绝不让视图拿到半成品。
     static func livePhoto(_ asset: PHAsset) async -> PHLivePhoto? {
-        let resources = PHAssetResource.assetResources(for: asset)
-        guard let photoRes = resources.first(where: { $0.type == .photo }),
-              let videoRes = resources.first(where: { $0.type == .pairedVideo }) else {
-            return nil
-        }
+        let scale = UIScreen.main.scale
+        let target = CGSize(width: UIScreen.main.bounds.width * scale,
+                            height: UIScreen.main.bounds.height * scale)
 
-        let dir = FileManager.default.temporaryDirectory
-        let base = "\(asset.localIdentifier.hashValue)"
-        let photoURL = dir.appendingPathComponent("live_\(base).jpg")
-        let videoURL = dir.appendingPathComponent("live_\(base).mov")
-        try? FileManager.default.removeItem(at: photoURL)
-        try? FileManager.default.removeItem(at: videoURL)
-
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
-
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            PHAssetResourceManager.default().writeData(for: photoRes, toFile: photoURL, options: options) { _ in
-                continuation.resume(returning: ())
-            }
-        }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            PHAssetResourceManager.default().writeData(for: videoRes, toFile: videoURL, options: options) { _ in
-                continuation.resume(returning: ())
-            }
-        }
-
-        guard FileManager.default.fileExists(atPath: photoURL.path),
-              FileManager.default.fileExists(atPath: videoURL.path) else { return nil }
-
+        let once = ResumeOnce()
         return await withCheckedContinuation { (continuation: CheckedContinuation<PHLivePhoto?, Never>) in
-            PHLivePhoto.request(
-                withResourceFileURLs: [photoURL, videoURL],
-                placeholderImage: nil,
-                targetSize: .zero,
-                contentMode: .aspectFit
-            ) { live, _ in
-                continuation.resume(returning: live)
+            let options = PHLivePhotoRequestOptions()
+            options.deliveryMode = .highQualityFormat
+            options.version = .current
+            options.isNetworkAccessAllowed = true
+
+            PHImageManager.default().requestLivePhoto(
+                for: asset,
+                targetSize: target,
+                contentMode: .aspectFit,
+                options: options
+            ) { live, info in
+                if let degraded = info?[PHImageResultIsDegradedKey] as? Bool, degraded, live == nil {
+                    return
+                }
+                guard once.claim() else { return }
+                if let live, live.size.width > 0, live.size.height > 0 {
+                    continuation.resume(returning: live)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+
+            // 兜底：系统回调迟迟不来时按"读不出来"处理，避免界面一直转圈。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                guard once.claim() else { return }
+                continuation.resume(returning: nil)
             }
         }
     }
@@ -123,5 +118,19 @@ extension UIImage {
         return renderer.image { _ in
             draw(in: CGRect(origin: .zero, size: size))
         }
+    }
+}
+
+/// 保证 continuation 只被 resume 一次（多 resume 会直接闪退）。
+final class ResumeOnce {
+    private var done = false
+    private let lock = NSLock()
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
     }
 }
