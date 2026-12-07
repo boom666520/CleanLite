@@ -5,9 +5,7 @@ import '../photo_service.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'about_page.dart';
-import 'basket_page.dart';
 import 'month_page.dart';
-import 'search_page.dart';
 import 'swipe_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -25,7 +23,6 @@ class _HomePageState extends State<HomePage> {
     return AnimatedBuilder(
       animation: Store.instance,
       builder: (context, _) {
-        final basketCount = Store.instance.basket.length;
         return Scaffold(
           backgroundColor: const Color(0xFFF2F2F7),
           body: SafeArea(
@@ -47,12 +44,15 @@ class _HomePageState extends State<HomePage> {
                       style: TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                     const SizedBox(height: 18),
-                    _tap(context, MonthPage(), const EntryCard(
-                      title: '按月整理',
-                      subtitle: '从某个月开始，一张张划过去',
-                      icon: Icons.calendar_month,
-                      tint: Color(0xFF0A84FF),
-                    )),
+                    _tap(
+                        context,
+                        MonthPage(),
+                        const EntryCard(
+                          title: '按月整理',
+                          subtitle: '从某个月开始，一张张划过去',
+                          icon: Icons.calendar_month,
+                          tint: Color(0xFF0A84FF),
+                        )),
                     const SizedBox(height: 12),
                     GestureDetector(
                       onTap: _startRandom,
@@ -64,28 +64,15 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _tap(context, const BasketPage(), EntryCard(
-                      title: '待删篮',
-                      subtitle: basketCount == 0
-                          ? '还没有标记要删的'
-                          : '$basketCount 项等你确认',
-                      icon: Icons.delete,
-                      tint: const Color(0xFFFF453A),
-                    )),
-                    const SizedBox(height: 12),
-                    _tap(context, const SearchPage(), const EntryCard(
-                      title: '搜索',
-                      subtitle: '按类型、按日期找照片',
-                      icon: Icons.search,
-                      tint: Color(0xFF30D158),
-                    )),
-                    const SizedBox(height: 12),
-                    _tap(context, const AboutPage(), const EntryCard(
-                      title: '说明',
-                      subtitle: '能做什么、数据去哪了',
-                      icon: Icons.info_outline,
-                      tint: Color(0xFF8E8E93),
-                    )),
+                    _tap(
+                        context,
+                        const AboutPage(),
+                        const EntryCard(
+                          title: '说明',
+                          subtitle: '能做什么、数据去哪了',
+                          icon: Icons.info_outline,
+                          tint: Color(0xFF8E8E93),
+                        )),
                     const SizedBox(height: 20),
                     const Text(
                       '上滑标记待删 · 右滑保留 · 下滑收藏\n标记只是记账，真正删除要去待删篮统一确认',
@@ -113,11 +100,11 @@ class _HomePageState extends State<HomePage> {
                               SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               ),
                               SizedBox(width: 12),
-                              Text('正在读取相册…',
-                                  style: TextStyle(fontSize: 14)),
+                              Text('正在读取相册…', style: TextStyle(fontSize: 14)),
                             ],
                           ),
                         ),
@@ -134,8 +121,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _tap(BuildContext context, Widget page, EntryCard card) {
     return GestureDetector(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => page)),
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
       child: card,
     );
   }
@@ -178,7 +165,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 }

@@ -77,7 +77,8 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
           const SizedBox(width: 8),
-          TextButton(onPressed: _working ? null : _run, child: const Text('搜索')),
+          TextButton(
+              onPressed: _working ? null : _run, child: const Text('搜索')),
         ],
       ),
     );
@@ -137,9 +138,7 @@ class _SearchPageState extends State<SearchPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),
           child: Text(
-            _searched
-                ? '没有找到相关照片'
-                : '上面的分类可以直接筛；\n输入年份（2026）或年月（2026-05）再点搜索。',
+            _searched ? '没有找到相关照片' : '上面的分类可以直接筛；\n输入年份（2026）或年月（2026-05）再点搜索。',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13, color: Colors.black45),
           ),
@@ -200,13 +199,13 @@ class _SearchPageState extends State<SearchPage> {
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => SwipePage(
-                        title: '搜索结果', items: List.of(_results)),
+                    builder: (_) =>
+                        SwipePage(title: '搜索结果', items: List.of(_results)),
                   ));
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0A84FF),
                     borderRadius: BorderRadius.circular(20),
@@ -262,16 +261,19 @@ class _SearchPageState extends State<SearchPage> {
           result = const [];
         } else {
           final assets = await PhotoService.allAssets();
-          result = assets.map((a) => MediaItem(a)).where((item) {
-            final d = item.date;
-            final y = '${d.year}';
-            final ym = '${d.year}-${d.month.toString().padLeft(2, '0')}';
-            final ymd =
-                '$ym-${d.day.toString().padLeft(2, '0')}';
-            return y.contains(keyword) ||
-                ym.startsWith(keyword) ||
-                ymd.startsWith(keyword);
-          }).take(600).toList();
+          result = assets
+              .map((a) => MediaItem(a))
+              .where((item) {
+                final d = item.date;
+                final y = '${d.year}';
+                final ym = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+                final ymd = '$ym-${d.day.toString().padLeft(2, '0')}';
+                return y.contains(keyword) ||
+                    ym.startsWith(keyword) ||
+                    ymd.startsWith(keyword);
+              })
+              .take(600)
+              .toList();
         }
       }
     } catch (_) {

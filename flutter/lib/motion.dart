@@ -52,7 +52,8 @@ class MotionPhoto {
       if (data.length < 1024) return null;
 
       final dir = await getTemporaryDirectory();
-      final out = File('${dir.path}/motion_${asset.id.replaceAll('/', '_')}.mp4');
+      final out =
+          File('${dir.path}/motion_${asset.id.replaceAll('/', '_')}.mp4');
       await out.writeAsBytes(data, flush: true);
       return out;
     } catch (_) {

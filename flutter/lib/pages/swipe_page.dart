@@ -95,7 +95,8 @@ class _SwipePageState extends State<SwipePage> {
         children: [
           Row(
             children: [
-              _iconButton(Icons.chevron_left, () => Navigator.of(context).pop()),
+              _iconButton(
+                  Icons.chevron_left, () => Navigator.of(context).pop()),
               Expanded(
                 child: Column(
                   children: [
@@ -609,9 +610,7 @@ class _SwipeCardState extends State<_SwipeCard> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 12,
-                offset: Offset(0, 8)),
+                color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 8)),
           ],
         ),
         clipBehavior: Clip.antiAlias,

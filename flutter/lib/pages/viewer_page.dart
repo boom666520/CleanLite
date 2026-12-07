@@ -148,8 +148,7 @@ class _ViewerPageState extends State<ViewerPage> {
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -182,7 +181,8 @@ class _ViewerPageState extends State<ViewerPage> {
     }
 
     if (_loadingImage) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+          child: CircularProgressIndicator(color: Colors.white));
     }
 
     final bytes = _bytes;
@@ -288,14 +288,12 @@ class _ViewerPageState extends State<ViewerPage> {
                   style: const TextStyle(color: Colors.white70, fontSize: 11)),
               Expanded(
                 child: Slider(
-                  value: total == 0
-                      ? 0
-                      : (pos / total).clamp(0.0, 1.0).toDouble(),
+                  value:
+                      total == 0 ? 0 : (pos / total).clamp(0.0, 1.0).toDouble(),
                   activeColor: Colors.white,
                   inactiveColor: Colors.white24,
                   onChanged: (p) {
-                    v.seekTo(Duration(
-                        milliseconds: (total * p).round()));
+                    v.seekTo(Duration(milliseconds: (total * p).round()));
                   },
                 ),
               ),

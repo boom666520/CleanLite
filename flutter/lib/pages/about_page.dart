@@ -65,7 +65,8 @@ class AboutPage extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 13.5, height: 1.7, color: Colors.black87),
+        style:
+            const TextStyle(fontSize: 13.5, height: 1.7, color: Colors.black87),
       ),
     );
   }

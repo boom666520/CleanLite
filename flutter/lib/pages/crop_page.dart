@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import '../photo_service.dart';
+import '../store.dart';
+
 /// 简单裁剪：拖四个角缩放，按住中间移动，保存成一张新照片，原图不动。
 class CropPage extends StatefulWidget {
   final AssetEntity asset;
@@ -99,8 +102,7 @@ class _CropPageState extends State<CropPage> {
             icon: const Icon(Icons.close, color: Colors.white),
           ),
           const Spacer(),
-          const Text('裁剪',
-              style: TextStyle(color: Colors.white, fontSize: 15)),
+          const Text('裁剪', style: TextStyle(color: Colors.white, fontSize: 15)),
           const Spacer(),
           const SizedBox(width: 48),
         ],
@@ -160,9 +162,13 @@ class _CropPageState extends State<CropPage> {
                 ),
               ),
               _handle(crop.topLeft - const Offset(16, 16)),
-              _handle(crop.topRight - const Offset(16, 16) + const Offset(32, 0)),
-              _handle(crop.bottomLeft - const Offset(16, 16) + const Offset(0, 32)),
-              _handle(crop.bottomRight - const Offset(16, 16) + const Offset(32, 32)),
+              _handle(
+                  crop.topRight - const Offset(16, 16) + const Offset(32, 0)),
+              _handle(
+                  crop.bottomLeft - const Offset(16, 16) + const Offset(0, 32)),
+              _handle(crop.bottomRight -
+                  const Offset(16, 16) +
+                  const Offset(32, 32)),
             ],
           ),
         );
@@ -262,50 +268,74 @@ class _CropPageState extends State<CropPage> {
   }
 
   Widget _bottom() {
+    final keep = Store.instance.keepOriginal;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).pop(false),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text('取消',
-                    style: TextStyle(color: Colors.white, fontSize: 15)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('保留原照片',
+                  style: TextStyle(color: Colors.white70, fontSize: 13)),
+              Switch(
+                value: keep,
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => Store.instance.setKeepOriginal(v)),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: GestureDetector(
-              onTap: _saving ? null : _save,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A84FF),
-                  borderRadius: BorderRadius.circular(12),
+          Text(
+            keep ? '存成新的一张，原图不动' : '存成新的一张，存完删掉原图',
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => Navigator.of(context).pop(false),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text('取消',
+                        style: TextStyle(color: Colors.white, fontSize: 15)),
+                  ),
                 ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('保存为新照片',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600)),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: _saving ? null : _save,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A84FF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('保存为新照片',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -345,6 +375,12 @@ class _CropPageState extends State<CropPage> {
         filename: 'CleanLite_crop_${DateTime.now().millisecondsSinceEpoch}.png',
         relativePath: 'Pictures/CleanLite',
       );
+
+      if (!Store.instance.keepOriginal) {
+        try {
+          await PhotoService.delete([widget.asset.id]);
+        } catch (_) {}
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -407,10 +443,10 @@ class _CropPainter extends CustomPainter {
         crop.bottomLeft, crop.bottomLeft + const Offset(len, 0), corner);
     canvas.drawLine(
         crop.bottomLeft, crop.bottomLeft - const Offset(0, len), corner);
-    canvas.drawLine(crop.bottomRight,
-        crop.bottomRight - const Offset(len, 0), corner);
-    canvas.drawLine(crop.bottomRight,
-        crop.bottomRight - const Offset(0, len), corner);
+    canvas.drawLine(
+        crop.bottomRight, crop.bottomRight - const Offset(len, 0), corner);
+    canvas.drawLine(
+        crop.bottomRight, crop.bottomRight - const Offset(0, len), corner);
   }
 
   @override

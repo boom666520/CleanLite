@@ -105,8 +105,7 @@ class _BasketPageState extends State<BasketPage> {
                     },
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(2),
-                      child:
-                          AssetThumb(asset: item.asset, pxW: 320, pxH: 320),
+                      child: AssetThumb(asset: item.asset, pxW: 320, pxH: 320),
                     ),
                   ),
                   if (item.kind == MediaKind.video)
@@ -123,7 +122,8 @@ class _BasketPageState extends State<BasketPage> {
                       onTap: () {
                         Store.instance.removeFromBasket(item.id);
                         setState(() {
-                          _items = List.of(_items)..removeWhere((e) => e.id == item.id);
+                          _items = List.of(_items)
+                            ..removeWhere((e) => e.id == item.id);
                         });
                       },
                       child: Container(
@@ -153,12 +153,10 @@ class _BasketPageState extends State<BasketPage> {
               GestureDetector(
                 onTap: _deleting ? null : _confirmDelete,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(
-                    color: _deleting
-                        ? Colors.black12
-                        : const Color(0xFFFF453A),
+                    color: _deleting ? Colors.black12 : const Color(0xFFFF453A),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: _deleting
@@ -193,8 +191,7 @@ class _BasketPageState extends State<BasketPage> {
               child: const Text('取消')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除',
-                style: TextStyle(color: Color(0xFFFF453A))),
+            child: const Text('删除', style: TextStyle(color: Color(0xFFFF453A))),
           ),
         ],
       ),

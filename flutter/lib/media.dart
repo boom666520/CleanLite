@@ -37,7 +37,9 @@ class MediaItem {
   bool get isScreenshot {
     final path = (asset.relativePath ?? '').toLowerCase();
     final title = (asset.title ?? '').toLowerCase();
-    return path.contains('screenshot') || title.startsWith('screenshot') || path.contains('截屏');
+    return path.contains('screenshot') ||
+        title.startsWith('screenshot') ||
+        path.contains('截屏');
   }
 
   String get durationText {

@@ -8,9 +8,13 @@ class Store extends ChangeNotifier {
 
   static const _kBasket = 'cleanlite.pending.delete';
   static const _kFav = 'cleanlite.favorites';
+  static const _kKeepOriginal = 'cleanlite.crop.keepOriginal';
 
   final List<String> basket = <String>[];
   final Set<String> favorites = <String>{};
+
+  /// 裁剪后是否保留原照片，默认保留。
+  bool keepOriginal = true;
 
   SharedPreferences? _sp;
 
@@ -22,6 +26,7 @@ class Store extends ChangeNotifier {
     favorites
       ..clear()
       ..addAll(_sp?.getStringList(_kFav) ?? const <String>[]);
+    keepOriginal = _sp?.getBool(_kKeepOriginal) ?? true;
     notifyListeners();
   }
 
@@ -55,6 +60,12 @@ class Store extends ChangeNotifier {
       favorites.remove(id);
     }
     _sp?.setStringList(_kFav, favorites.toList());
+    notifyListeners();
+  }
+
+  void setKeepOriginal(bool value) {
+    keepOriginal = value;
+    _sp?.setBool(_kKeepOriginal, value);
     notifyListeners();
   }
 

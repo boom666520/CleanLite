@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'pages/home_page.dart';
+import 'pages/root_page.dart';
 import 'store.dart';
 
 Future<void> main() async {
@@ -23,7 +23,7 @@ class CleanLiteApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF0A84FF),
         fontFamily: null,
       ),
-      home: const HomePage(),
+      home: const RootPage(),
     );
   }
 }

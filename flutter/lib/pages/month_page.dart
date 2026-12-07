@@ -45,8 +45,8 @@ class _MonthPageState extends State<MonthPage> {
           ? const Center(child: CircularProgressIndicator())
           : _buckets.isEmpty
               ? const Center(
-                  child: Text('相册里还没有照片',
-                      style: TextStyle(color: Colors.black45)))
+                  child:
+                      Text('相册里还没有照片', style: TextStyle(color: Colors.black45)))
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: _buckets.length,
@@ -73,8 +73,7 @@ class _MonthPageState extends State<MonthPage> {
                             const SizedBox(
                               width: 16,
                               height: 16,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           else
                             const Icon(Icons.chevron_right,
