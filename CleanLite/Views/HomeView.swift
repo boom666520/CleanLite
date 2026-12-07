@@ -3,6 +3,7 @@ import UIKit
 
 struct HomeView: View {
     @EnvironmentObject private var basket: DeletionBasket
+    @AppStorage("showFavoritesTab") private var showFavoritesTab = true
 
     @State private var deckItems: [MediaItem] = []
     @State private var deckTitle = ""
@@ -48,6 +49,19 @@ struct HomeView: View {
                             symbol: "trash",
                             tint: .red
                         )
+                    }
+
+                    if !showFavoritesTab {
+                        NavigationLink {
+                            FavoritesView(embedded: true)
+                        } label: {
+                            EntryCard(
+                                title: "收藏",
+                                subtitle: "下滑收藏的都在这里，点开能看大图",
+                                symbol: "heart.fill",
+                                tint: .pink
+                            )
+                        }
                     }
 
                     NavigationLink {

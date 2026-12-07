@@ -3,49 +3,74 @@ import SwiftUI
 import UIKit
 
 /// 收藏：整理时下滑收藏的照片都落在这里，点开能看大图、缩放、裁剪。
+/// embedded = true 时不套 NavigationStack，方便从「整理」首页推入。
 struct FavoritesView: View {
+    var embedded = false
+
     @State private var items: [MediaItem] = []
     @State private var loading = true
+    @State private var loadedOnce = false
     @State private var viewerItem: MediaItem?
     @State private var message: String?
+    @State private var lastLoad = Date.distantPast
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if loading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if items.isEmpty {
-                    emptyView
-                } else {
-                    grid
+        if embedded {
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            NavigationStack {
+                content
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+
+    private var title: String {
+        items.isEmpty ? "收藏" : "收藏 \(items.count)"
+    }
+
+    private var content: some View {
+        Group {
+            if loading && !loadedOnce {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if items.isEmpty {
+                emptyView
+            } else {
+                grid
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    Task { await load(force: true) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
                 }
             }
-            .navigationTitle(items.isEmpty ? "收藏" : "收藏 \(items.count)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        Task { await load() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
+        }
+        .task { await load() }
+        .onAppear {
+            // 隔一会儿再回来看，悄悄刷新一次；内容没变不会跳
+            if Date().timeIntervalSince(lastLoad) > 5 {
+                Task { await load(force: true) }
             }
-            .task { await load() }
-            .fullScreenCover(item: $viewerItem) { item in
-                ViewerPage(item: item)
-            }
-            .alert("提示", isPresented: Binding(
-                get: { message != nil },
-                set: { if !$0 { message = nil } }
-            )) {
-                Button("好") { message = nil }
-            } message: {
-                Text(message ?? "")
-            }
+        }
+        .fullScreenCover(item: $viewerItem) { item in
+            ViewerPage(item: item)
+        }
+        .alert("提示", isPresented: Binding(
+            get: { message != nil },
+            set: { if !$0 { message = nil } }
+        )) {
+            Button("好") { message = nil }
+        } message: {
+            Text(message ?? "")
         }
     }
 
@@ -96,16 +121,36 @@ struct FavoritesView: View {
         }
     }
 
-    private func load() async {
+    private func load(force: Bool = false) async {
+        if loadedOnce && !force {
+            return
+        }
+
+        if items.isEmpty {
+            loading = true
+        }
+
         let granted = await PhotoLibrary.ensureAuthorized()
         guard granted else {
             loading = false
+            loadedOnce = true
             message = "没有相册权限，去设置里允许「净空间」访问照片"
             return
         }
-        let assets = PhotoLibrary.favoriteAssets()
-        items = PhotoLibrary.items(from: assets)
+
+        // 取数在后台队列里做，主线程只负责换列表
+        let fresh = await PhotoLibrary.favoriteItems()
+
         loading = false
+        loadedOnce = true
+        lastLoad = Date()
+
+        // 内容没变就不动数组，避免无谓的重新布局
+        let same = fresh.count == items.count
+            && zip(fresh, items).allSatisfy { $0.id == $1.id }
+        if !same {
+            items = fresh
+        }
     }
 
     private func unfavorite(_ item: MediaItem) {

@@ -1,8 +1,23 @@
 import SwiftUI
 
 struct AboutView: View {
+    @AppStorage("showFavoritesTab") private var showFavoritesTab = true
+
     var body: some View {
         List {
+            Section("设置") {
+                Toggle(isOn: $showFavoritesTab) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("底部显示「收藏」")
+                        Text(showFavoritesTab
+                             ? "关掉后收藏移到「整理」首页，底栏只留三个"
+                             : "已隐藏，收藏从「整理」首页进")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             Section {
                 Text("一个只在自己手机上用的照片整理工具。所有处理都在本机完成，不联网、不上传、没有埋点。")
                     .font(.footnote)
@@ -38,7 +53,7 @@ struct AboutView: View {
                 HStack {
                     Text("版本")
                     Spacer()
-                    Text("2.0.0").foregroundStyle(.secondary)
+                    Text("2.4.1").foregroundStyle(.secondary)
                 }
                 .font(.subheadline)
             }

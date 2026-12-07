@@ -160,6 +160,16 @@ enum PhotoLibrary {
         return list
     }
 
+    /// 收藏的条目，fetch 放到后台队列，别把主线程堵住。
+    static func favoriteItems() async -> [MediaItem] {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[MediaItem], Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = items(from: favoriteAssets())
+                continuation.resume(returning: result)
+            }
+        }
+    }
+
     static func items(for ids: [String]) -> [MediaItem] {
         guard !ids.isEmpty else { return [] }
         let fetch = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
