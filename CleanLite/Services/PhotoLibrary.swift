@@ -182,6 +182,15 @@ enum PhotoLibrary {
         assets.map { makeItem($0) }
     }
 
+    /// 大列表转换放后台，别在主线程逐个读 PHAsset 属性。
+    static func itemsAsync(from assets: [PHAsset]) async -> [MediaItem] {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[MediaItem], Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: items(from: assets))
+            }
+        }
+    }
+
     // MARK: - 写入
 
     private static func performChange(_ block: @escaping () -> Void) async throws {

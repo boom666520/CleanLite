@@ -60,10 +60,18 @@ struct MonthListView: View {
 
         Task {
             let assets = await PhotoLibrary.assets(in: bucket)
-            loadingMonth = nil
-            guard !assets.isEmpty else { return }
-            deckItems = PhotoLibrary.items(from: assets)
+            guard !assets.isEmpty else {
+                loadingMonth = nil
+                return
+            }
+
+            let items = await PhotoLibrary.itemsAsync(from: assets)
+            deckItems = items
             deckTitle = bucket.title
+            loadingMonth = nil
+
+            // 先把最上面几张解码好，翻卡时才不会白一下
+            ThumbnailLoader.warm(Array(assets.prefix(4)), target: ThumbnailLoader.cardSize())
             showDeck = true
         }
     }

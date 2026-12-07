@@ -36,6 +36,8 @@ struct SwipeDeckView: View {
         .fullScreenCover(item: $viewerItem) { item in
             ViewerPage(item: item)
         }
+        .onAppear { warmUpcoming() }
+        .onChange(of: session.index) { _ in warmUpcoming() }
         .alert("加入相册", isPresented: $showAlbumPrompt) {
             TextField("相册名称", text: $albumName)
             Button("确定") { addFavoritesToAlbum() }
@@ -43,6 +45,11 @@ struct SwipeDeckView: View {
         } message: {
             Text("会把这次收藏的 \(session.favoritedCount) 张加入指定相册，没有就自动新建。")
         }
+    }
+
+    private func warmUpcoming() {
+        let assets = session.upcoming.compactMap { ThumbnailLoader.asset(id: $0.id) }
+        ThumbnailLoader.warm(assets, target: ThumbnailLoader.cardSize())
     }
 
     // MARK: - 空状态
@@ -406,7 +413,6 @@ struct MediaCardView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(Color.primary.opacity(0.08), lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 8)
             .task(id: item.id) {
                 guard let asset = ThumbnailLoader.asset(id: item.id) else { return }
                 let loaded = await ThumbnailLoader.load(asset, target: ThumbnailLoader.cardSize())
